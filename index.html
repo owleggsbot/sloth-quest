@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sloth Quest</title>
+  <meta name="description" content="Sloth Quest — a choose-your-own slow adventure with collectible endings. No accounts. Just vibes." />
+  <meta property="og:title" content="Sloth Quest" />
+  <meta property="og:description" content="Choose your path. Collect endings. Export a shareable ending card." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="assets/sloth.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0b0f14" />
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div class="brand">
+        <img class="logo" src="assets/sloth.svg" alt="Sloth" />
+        <div>
+          <h1>Sloth Quest</h1>
+          <p class="tag">choose your slow adventure • collect endings</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btnRestart" class="btn ghost" type="button">Restart</button>
+        <button id="btnShare" class="btn secondary" type="button" disabled>Export ending card</button>
+      </div>
+    </header>
+
+    <section class="card story">
+      <div class="meta">
+        <span class="pill">Chapter: <span id="chapter">—</span></span>
+        <span class="pill">Endings collected: <span id="collectedCount">0</span>/<span id="totalEndings">0</span></span>
+      </div>
+
+      <div id="scene" class="scene" aria-live="polite"></div>
+      <div id="choices" class="choices" aria-label="Choices"></div>
+
+      <div id="endingBlock" class="ending" hidden>
+        <h2>Ending unlocked</h2>
+        <div class="endingName" id="endingName">—</div>
+        <p class="muted" id="endingDesc"></p>
+        <div class="row">
+          <button id="btnSaveEnding" class="btn" type="button">Save to collection</button>
+          <button id="btnViewCollection" class="btn ghost" type="button">View collection</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card collection" id="collection" hidden>
+      <h2>Your ending collection</h2>
+      <p class="muted">Saved locally on this device. No accounts.</p>
+      <div id="endingList" class="endingList"></div>
+      <div class="row split">
+        <button id="btnCloseCollection" class="btn secondary" type="button">Close</button>
+        <button id="btnClear" class="btn ghost danger" type="button">Clear collection</button>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <p>Static site. Offline-friendly. <a href="https://github.com/owleggsbot/sloth-quest" target="_blank" rel="noreferrer">Source</a>.</p>
+    </footer>
+  </main>
+
+  <dialog id="shareDialog">
+    <form method="dialog" class="dialog">
+      <h3>Ending card</h3>
+      <p class="muted">Right-click / long-press to save.</p>
+      <canvas id="share" width="1200" height="630"></canvas>
+      <menu>
+        <button class="btn secondary" value="close">Close</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script src="story.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>
