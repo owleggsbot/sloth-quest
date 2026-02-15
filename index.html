@@ -25,6 +25,7 @@
         </div>
       </div>
       <div class="actions">
+        <button id="btnSound" class="btn ghost" type="button" aria-pressed="false" title="Toggle ambient sound">Sound: Off</button>
         <button id="btnRestart" class="btn ghost" type="button">Restart</button>
         <button id="btnShare" class="btn secondary" type="button" disabled>Export ending card</button>
       </div>
@@ -32,6 +33,10 @@
 
     <section class="card story">
       <div class="meta">
+        <div class="progress" aria-label="Ending progress">
+          <div class="bar"><div id="barFill" class="fill" style="width:0%"></div></div>
+          <div class="barLabel"><span id="barText">0% collected</span></div>
+        </div>
         <span class="pill">Chapter: <span id="chapter">—</span></span>
         <span class="pill">Endings collected: <span id="collectedCount">0</span>/<span id="totalEndings">0</span></span>
       </div>

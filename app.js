@@ -1,19 +1,20 @@
 const $ = (id) => document.getElementById(id);
 
-const STORAGE = 'sloth-quest:v1';
+const STORAGE = 'sloth-quest:v2';
 
 function load(){
   try{
     const raw = localStorage.getItem(STORAGE);
-    if(!raw) return { at: 'S0', collected: [] , lastEnding: null };
+    if(!raw) return { at: 'S0', collected: [] , lastEnding: null, soundOn: false };
     const j = JSON.parse(raw);
     return {
       at: j.at || 'S0',
       collected: Array.isArray(j.collected) ? j.collected : [],
-      lastEnding: j.lastEnding || null
+      lastEnding: j.lastEnding || null,
+      soundOn: !!j.soundOn,
     };
   } catch {
-    return { at: 'S0', collected: [], lastEnding: null };
+    return { at: 'S0', collected: [], lastEnding: null, soundOn: false };
   }
 }
 
@@ -26,9 +27,15 @@ const endings = new Map(window.SLOTH_STORY.endings.map(e => [e.id, e]));
 
 function totalEndings(){ return window.SLOTH_STORY.endings.length; }
 
+function pct(n, d){ return d ? Math.round((n/d)*100) : 0; }
+
 function renderMeta(){
   $('collectedCount').textContent = String(state.collected.length);
   $('totalEndings').textContent = String(totalEndings());
+
+  const p = pct(state.collected.length, totalEndings());
+  $('barFill').style.width = `${p}%`;
+  $('barText').textContent = `${p}% collected`;
 }
 
 function setChapter(ch){ $('chapter').textContent = ch || '—'; }
@@ -36,7 +43,7 @@ function setChapter(ch){ $('chapter').textContent = ch || '—'; }
 function renderScene(id){
   const s = scenes.get(id);
   if(!s){
-    $('scene').innerHTML = `<p>Missing scene: ${id}</p>`;
+    $('scene').innerHTML = `<p>Missing scene: ${escapeHtml(id)}</p>`;
     $('choices').innerHTML = '';
     return;
   }
@@ -95,19 +102,30 @@ function renderCollection(){
   const list = $('endingList');
   list.innerHTML = '';
 
-  if(state.collected.length === 0){
-    const p = document.createElement('p');
-    p.className = 'muted';
-    p.textContent = 'No endings saved yet. Go be slow and unlock one.';
-    list.appendChild(p);
-    return;
-  }
-
-  for(const id of state.collected){
-    const e = endings.get(id);
+  for(const e of window.SLOTH_STORY.endings){
+    const unlocked = state.collected.includes(e.id);
     const div = document.createElement('div');
-    div.className = 'endingCard';
-    div.innerHTML = `<div class="n">${escapeHtml(e?.name || id)}</div><div class="d">${escapeHtml(e?.desc || '')}</div>`;
+    div.className = `endingCard ${unlocked ? '' : 'locked'}`;
+
+    const name = unlocked ? e.name : '???';
+    const desc = unlocked ? e.desc : 'Locked. Keep moving slowly.';
+
+    div.innerHTML = `
+      <div class="n">${escapeHtml(name)}${unlocked ? '' : '<span class="lock">locked</span>'}</div>
+      <div class="d">${escapeHtml(desc)}</div>
+    `;
+
+    // if unlocked, allow click to render/share that ending
+    if(unlocked){
+      div.style.cursor = 'pointer';
+      div.addEventListener('click', () => {
+        state.lastEnding = e.id;
+        save();
+        $('btnShare').disabled = false;
+        openShare();
+      });
+    }
+
     list.appendChild(div);
   }
 }
@@ -121,50 +139,68 @@ function drawShareCard(){
   const w = canvas.width, h = canvas.height;
 
   // background
-  const g1 = ctx.createRadialGradient(w*0.2,h*0.25, 50, w*0.2,h*0.25, w*0.9);
-  g1.addColorStop(0, 'rgba(123,211,137,0.28)');
+  const g1 = ctx.createRadialGradient(w*0.18,h*0.25, 50, w*0.18,h*0.25, w*0.95);
+  g1.addColorStop(0, 'rgba(123,211,137,0.30)');
   g1.addColorStop(1, 'rgba(11,15,20,1)');
   ctx.fillStyle = g1;
   ctx.fillRect(0,0,w,h);
 
-  const g2 = ctx.createRadialGradient(w*0.85,h*0.1, 50, w*0.85,h*0.1, w*0.8);
-  g2.addColorStop(0, 'rgba(106,167,255,0.22)');
+  const g2 = ctx.createRadialGradient(w*0.86,h*0.1, 50, w*0.86,h*0.1, w*0.85);
+  g2.addColorStop(0, 'rgba(106,167,255,0.24)');
   g2.addColorStop(1, 'rgba(11,15,20,0)');
   ctx.fillStyle = g2;
   ctx.fillRect(0,0,w,h);
 
+  // subtle stars
+  ctx.globalAlpha = 0.18;
+  for(let i=0;i<120;i++){
+    const x = Math.random()*w;
+    const y = Math.random()*h;
+    const r = Math.random()*1.8;
+    ctx.fillStyle = 'white';
+    ctx.beginPath();
+    ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
   // card
-  ctx.fillStyle = 'rgba(17,25,38,0.86)';
+  ctx.fillStyle = 'rgba(17,25,38,0.88)';
   roundRect(ctx, 70, 70, w-140, h-140, 26);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = '#e8eef6';
-  ctx.font = '800 60px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial';
+  // header
+  ctx.fillStyle = '#f2f7ff';
+  ctx.font = '900 62px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial';
   ctx.fillText('Sloth Quest', 120, 160);
 
-  ctx.fillStyle = 'rgba(232,238,246,0.82)';
-  ctx.font = '600 30px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
-  ctx.fillText(`Ending: ${endingId}`, 120, 220);
+  ctx.fillStyle = 'rgba(242,247,255,0.78)';
+  ctx.font = '650 28px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
+  ctx.fillText(`ENDING ${endingId}`, 120, 218);
 
-  ctx.fillStyle = 'rgba(123,211,137,0.95)';
-  ctx.font = '800 44px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial';
+  // title
+  ctx.fillStyle = 'rgba(123,211,137,0.98)';
+  ctx.font = '900 48px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial';
   ctx.fillText(e?.name || 'Unknown Ending', 120, 300);
 
-  ctx.fillStyle = 'rgba(232,238,246,0.78)';
+  // description
+  ctx.fillStyle = 'rgba(242,247,255,0.80)';
   ctx.font = '500 30px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial';
   wrapText(ctx, e?.desc || '', 120, 360, w-240, 40);
 
-  ctx.fillStyle = 'rgba(106,167,255,0.92)';
-  ctx.font = '500 24px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial';
-  ctx.fillText('owleggsbot.github.io/sloth-quest', 120, h-120);
+  // progress
+  const p = pct(state.collected.length, totalEndings());
+  ctx.fillStyle = 'rgba(242,247,255,0.72)';
+  ctx.font = '700 24px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial';
+  ctx.fillText(`Collected: ${state.collected.length}/${totalEndings()} (${p}%)`, 120, h-160);
 
-  // small progress
-  ctx.fillStyle = 'rgba(232,238,246,0.70)';
+  // link
+  ctx.fillStyle = 'rgba(106,167,255,0.94)';
   ctx.font = '600 24px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial';
-  ctx.fillText(`Collected: ${state.collected.length}/${totalEndings()}`, 120, h-160);
+  ctx.fillText('owleggsbot.github.io/sloth-quest', 120, h-120);
 
   // sloth mark
   ctx.save();
@@ -232,6 +268,93 @@ function render(){
   renderScene(state.at);
 }
 
+// Ambient sound (generative; no files)
+let audio = { ctx: null, playing: false, nodes: [] };
+
+function stopSound(){
+  if(!audio.ctx) return;
+  try{
+    for(const n of audio.nodes){ try{ n.stop?.(); } catch{} }
+    audio.nodes = [];
+    audio.ctx.close?.().catch(()=>{});
+  } catch{}
+  audio.ctx = null;
+  audio.playing = false;
+}
+
+function startSound(){
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if(!Ctx) return;
+  const ctx = new Ctx();
+
+  const master = ctx.createGain();
+  master.gain.value = 0.07;
+  master.connect(ctx.destination);
+
+  // two slow oscillators + pink-ish noise via filtered random
+  const o1 = ctx.createOscillator();
+  o1.type = 'sine';
+  o1.frequency.value = 110;
+  const g1 = ctx.createGain();
+  g1.gain.value = 0.55;
+
+  const o2 = ctx.createOscillator();
+  o2.type = 'triangle';
+  o2.frequency.value = 165;
+  const g2 = ctx.createGain();
+  g2.gain.value = 0.25;
+
+  const lfo = ctx.createOscillator();
+  lfo.type = 'sine';
+  lfo.frequency.value = 0.07;
+  const lfoGain = ctx.createGain();
+  lfoGain.gain.value = 22;
+  lfo.connect(lfoGain);
+  lfoGain.connect(o2.frequency);
+
+  o1.connect(g1); g1.connect(master);
+  o2.connect(g2); g2.connect(master);
+
+  // noise
+  const bufferSize = 2 * ctx.sampleRate;
+  const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const output = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) output[i] = (Math.random() * 2 - 1);
+  const noise = ctx.createBufferSource();
+  noise.buffer = noiseBuffer;
+  noise.loop = true;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 420;
+  const ng = ctx.createGain();
+  ng.gain.value = 0.10;
+  noise.connect(filter); filter.connect(ng); ng.connect(master);
+
+  // start
+  o1.start(); o2.start(); lfo.start(); noise.start();
+
+  audio = { ctx, playing: true, nodes: [o1,o2,lfo,noise] };
+}
+
+function syncSoundUI(){
+  const on = !!state.soundOn;
+  $('btnSound').setAttribute('aria-pressed', String(on));
+  $('btnSound').textContent = `Sound: ${on ? 'On' : 'Off'}`;
+}
+
+$('btnSound').addEventListener('click', async () => {
+  state.soundOn = !state.soundOn;
+  save();
+  syncSoundUI();
+  if(state.soundOn){
+    stopSound();
+    startSound();
+  } else {
+    stopSound();
+  }
+});
+
 $('btnRestart').addEventListener('click', () => {
   state.at = 'S0';
   state.lastEnding = null;
@@ -277,4 +400,6 @@ document.addEventListener('keydown', (e) => {
   if(k === 's') openShare();
 });
 
+syncSoundUI();
+if(state.soundOn) startSound();
 render();
